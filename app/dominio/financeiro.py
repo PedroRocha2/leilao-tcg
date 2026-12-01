@@ -146,10 +146,11 @@ class Transacao:
         return self.valor - self.taxa
 
     def confirmarPagamento(self, comSaldo: Decimal, noGateway: Decimal, forma: str | None,
-                           agora: datetime) -> None:
+                           agora: datetime, noPrazo: bool = False) -> None:
+        """`noPrazo`: a loja atesta que o Pix que só confirma agora entrou antes do fim do prazo."""
         if self.status != StatusTransacao.AGUARDANDO_PAGAMENTO:
             raise OperacaoRecusada("Este arremate não está aguardando pagamento.")
-        if agora >= self.prazoPagamento:
+        if agora >= self.prazoPagamento and not noPrazo:
             raise OperacaoRecusada("O prazo de pagamento deste arremate terminou.")
         if comSaldo < 0 or noGateway < 0 or comSaldo + noGateway != self.valor:
             raise ValueError("O pagamento precisa cobrir exatamente o valor do arremate.")
@@ -157,6 +158,10 @@ class Transacao:
         self.dataPagamento = agora
         self.pagoComSaldo, self.pagoNoGateway = comSaldo, noGateway
         self.formaDePagamento = forma if noGateway > 0 else None
+
+    def aguardaDepoisDoPrazo(self, agora: datetime) -> bool:
+        """Só fica assim o arremate com um Pix avisado pelo comprador, à espera da conferência da loja."""
+        return self.status == StatusTransacao.AGUARDANDO_PAGAMENTO and agora >= self.prazoPagamento
 
     def registrarEntrega(self, codigo: str, agora: datetime) -> None:
         """RN07."""

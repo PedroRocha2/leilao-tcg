@@ -1,0 +1,93 @@
+{% extends "admin/_layout.html" %}
+{% block titulo %}Pix · Administração{% endblock %}
+
+{% macro acoes(pix) %}
+<td class="acoes">
+  {% set destino = "quita o arremate" if pix.quita else "vai para a carteira" %}
+  {% if pix.pede_prazo %}
+  <form method="post" action="{{ url_for('admin.responder_pix', cobranca_id=pix.id, acao='confirmar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="no_prazo" value="sim">
+    <button class="botao botao--primario botao--menor" type="submit">Recebi dentro do prazo: {{ destino }}<span class="vh"> (Pix {{ pix.identificador }}, de {{ pix.comprador }})</span></button>
+  </form>
+  <form method="post" action="{{ url_for('admin.responder_pix', cobranca_id=pix.id, acao='atrasado') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="botao botao--secundario botao--menor" type="submit">Recebi depois do prazo: vai para a carteira<span class="vh"> (Pix {{ pix.identificador }}, de {{ pix.comprador }})</span></button>
+  </form>
+  {% elif pix.pode_confirmar %}
+  <form method="post" action="{{ url_for('admin.responder_pix', cobranca_id=pix.id, acao='confirmar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="botao botao--primario botao--menor" type="submit">Recebi: {{ destino }}<span class="vh"> (Pix {{ pix.identificador }}, de {{ pix.comprador }})</span></button>
+  </form>
+  {% endif %}
+  {% if pix.pode_recusar %}
+  <form method="post" action="{{ url_for('admin.responder_pix', cobranca_id=pix.id, acao='recusar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="botao botao--secundario botao--menor" type="submit">Não recebi<span class="vh"> (Pix {{ pix.identificador }}, de {{ pix.comprador }})</span></button>
+  </form>
+  {% endif %}
+</td>
+{% endmacro %}
+
+{% macro tabela(linhas, legenda, quando, respostas=true) %}
+<div class="rolagem">
+<table class="tabela tabela--larga">
+  <caption class="vh">{{ legenda }}</caption>
+  <thead><tr><th scope="col">Identificador</th><th scope="col">Cliente</th><th scope="col">Carta</th><th scope="col" class="direita">Valor do Pix</th><th scope="col">{{ quando }}</th><th scope="col">Prazo do arremate</th><th scope="col">{% if respostas %}Resposta{% else %}Situação{% endif %}</th></tr></thead>
+  <tbody>
+    {% for pix in linhas %}
+    <tr>
+      <td class="codigo" translate="no">{{ pix.identificador }}</td>
+      <td><a href="{{ url_for('admin.usuario', cliente_id=pix.comprador_id) }}">{{ pix.comprador }}</a></td>
+      <td><span translate="no">{{ pix.carta }}</span> <span class="admin__id">leilão {{ pix.leilao }}</span></td>
+      <td class="direita">{{ pix.valor }}{% if pix.saldo %}<br><span class="admin__id">+ {{ pix.saldo }} do saldo{% if pix.sem_saldo %}, que o cliente não tem mais{% endif %}</span>{% endif %}</td>
+      <td>{{ caller(pix) }}</td>
+      <td>{{ pix.prazo }}{% if pix.prazo_vencido %}<br><strong class="pix__vencido">prazo vencido</strong>{% endif %}</td>
+      {% if respostas %}{{ acoes(pix) }}{% else %}<td>{{ pix.situacao }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% block secao %}
+<h2 id="titulo-secao">Pix para a chave da loja</h2>
+<p class="admin__nota">Procure cada Pix no extrato do banco pelo identificador e pelo valor. Confirme só o que entrou com o valor exato: é a sua confirmação que quita o arremate e libera o código de retirada. O site não consulta o banco.{% if not recebe_pix %} A loja está sem chave Pix: cadastre uma em <a href="{{ url_for('admin.configuracoes') }}">Configurações</a> para os compradores pagarem com QR Code.{% endif %}</p>
+
+<form class="busca" method="get" action="{{ url_for('admin.pix') }}" role="search">
+  <div class="campo">
+    <label for="identificador">Buscar um Pix pelo identificador do extrato</label>
+    <div class="busca__linha">
+      <input id="identificador" name="identificador" type="search" value="{{ identificador }}" maxlength="25" autocomplete="off" spellcheck="false">
+      <button class="botao botao--secundario" type="submit">Buscar</button>
+    </div>
+  </div>
+</form>
+{% if identificador %}
+{% if achadas %}
+{% call(pix) tabela(achadas, "Pix com o identificador buscado", "Situação") %}{{ pix.situacao }}{% endcall %}
+{% else %}
+<div class="vazio vazio--compacto"><p class="vazio__titulo">Nenhum código Pix da loja tem o identificador <span translate="no">{{ identificador }}</span>.</p></div>
+{% endif %}
+{% endif %}
+
+<h3 class="subtitulo">Pagamentos a conferir</h3>
+{% if a_conferir %}
+{% call(pix) tabela(a_conferir, "Pix que os compradores avisaram e a loja ainda não conferiu, primeiro os de prazo vencido", "Avisado em") %}{{ pix.informado_em }}{% endcall %}
+<p class="formulario__nota">Enquanto você não responde, o arremate não expira. Depois do prazo, a resposta diz quando o Pix entrou no extrato: dentro do prazo, ele quita o arremate; depois, o valor vai para a carteira do cliente e o arremate expira. “Não recebi” devolve o arremate ao prazo normal.</p>
+{% else %}
+<div class="vazio vazio--compacto"><p class="vazio__titulo">Nenhum Pix aguardando conferência.</p></div>
+{% endif %}
+
+{% if sem_aviso %}
+<h3 class="subtitulo">Códigos gerados sem aviso de pagamento</h3>
+<p class="admin__nota admin__nota--solta">Dos últimos {{ dias }} dias. Use quando o Pix aparece no extrato e o comprador não avisou.</p>
+{% call(pix) tabela(sem_aviso, "Códigos Pix gerados e ainda sem aviso de pagamento, do mais recente para o mais antigo", "Gerado em") %}{{ pix.criado_em }}{% endcall %}
+{% endif %}
+
+{% if respondidos %}
+<h3 class="subtitulo">Pix respondidos</h3>
+{% call(pix) tabela(respondidos, "Pix confirmados ou não recebidos, do mais recente para o mais antigo", "Respondido em") %}{{ pix.respondido_em }}<br><span class="admin__id">{{ pix.situacao }}</span>{% endcall %}
+{% endif %}
+{% endblock %}

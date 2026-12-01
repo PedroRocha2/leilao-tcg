@@ -93,13 +93,13 @@ class Cliente(Usuario):
                       taxaPercentual=taxaPercentual)
 
     def pagarArremate(self, transacao: Transacao, comSaldo: Decimal, noGateway: Decimal, forma: str | None,
-                      agora: datetime) -> None:
+                      agora: datetime, noPrazo: bool = False) -> None:
         """RF11. RN18: o saldo só é debitado na confirmação."""
         if not transacao.comprador.ehOMesmo(self):
             raise OperacaoRecusada("Só quem arrematou a carta pode pagar este arremate.")
         if comSaldo > 0 and not self.carteira.possuiSaldo(comSaldo):
             raise OperacaoRecusada("O saldo disponível na carteira não cobre este valor.")
-        transacao.confirmarPagamento(comSaldo, noGateway, forma, agora)
+        transacao.confirmarPagamento(comSaldo, noGateway, forma, agora, noPrazo)
         if comSaldo > 0:
             self.carteira.debitar(comSaldo, "Pagamento de arremate", agora)
 

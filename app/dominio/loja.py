@@ -12,6 +12,11 @@ class ConfiguracaoLoja:
     incrementoMinimo: Decimal = INCREMENTO_DA_LOJA
     prazoPagamentoHoras: int = int(PRAZO_DE_PAGAMENTO.total_seconds() // 3600)
     prazoReofertaHoras: int = 24
+    # RF11: já normalizados por app.pix. Uma troca só vale para os códigos gerados depois dela.
+    pixTipo: str = ""
+    pixChave: str = ""
+    pixRecebedor: str = ""
+    pixCidade: str = ""
 
     def __post_init__(self):
         if not Decimal("0") <= self.taxaPercentual < Decimal("100"):
@@ -24,6 +29,10 @@ class ConfiguracaoLoja:
     @property
     def prazoDePagamento(self) -> timedelta:
         return timedelta(hours=self.prazoPagamentoHoras)
+
+    @property
+    def recebePix(self) -> bool:
+        return bool(self.pixChave)
 
 
 @dataclass(frozen=True)

@@ -16,8 +16,12 @@
       <div><dt>Arrematado em</dt><dd>{{ item.quando }}</dd></div>
       <div><dt>Situação</dt><dd>{{ item.situacao }}</dd></div>
     </dl>
-    {% if item.pode_pagar or item.codigo or item.entregue_em %}
+    {% if item.pode_pagar or item.em_conferencia or item.codigo or item.entregue_em %}
     <div class="meu-lance__rodape">
+      {% if item.em_conferencia %}
+      <p>Você avisou que pagou por Pix. A loja confere o recebimento e libera o código de retirada aqui.</p>
+      <a class="botao botao--secundario botao--menor" href="{{ url_for('minha_conta.pagar', leilao_id=item.id) }}">Ver o Pix<span class="vh"> de {{ item.nome }}</span></a>
+      {% endif %}
       {% if item.pode_pagar %}
       <p>Pague até {{ item.prazo }} para não perder a carta. O código de retirada aparece aqui depois do pagamento.</p>
       <a class="botao botao--primario botao--menor" href="{{ url_for('minha_conta.pagar', leilao_id=item.id) }}">Pagar<span class="vh"> {{ item.nome }}</span></a>

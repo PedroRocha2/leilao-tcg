@@ -1,6 +1,6 @@
 import sqlite3
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 
@@ -82,6 +82,9 @@ class RepositorioLeiloes:
         encontrados = self._carregar([leilao_id])
         return encontrados[0] if encontrados else None
 
+    def por_ids(self, leilao_ids: Iterable[int]) -> dict[int, Leilao]:
+        return {leilao.id: leilao for leilao in self._carregar(sorted(set(leilao_ids)))}
+
     def outros_do_jogo(self, leilao: Leilao, agora: datetime, limite: int = 4) -> list[Leilao]:
         linhas = self.conexao.execute(
             f"""SELECT l.id FROM leiloes l JOIN cartas c ON c.id = l.carta_id
@@ -144,9 +147,11 @@ class RepositorioLeiloes:
             sql + " ORDER BY data_hora DESC, id DESC", parametros)])
 
     def com_pagamento_vencido(self, agora: datetime) -> list[Leilao]:
+        """Sem os que têm um Pix avisado pelo comprador: esses esperam a resposta da loja."""
         linhas = self.conexao.execute(
-            "SELECT leilao_id FROM transacoes WHERE status = 'aguardando pagamento' AND prazo_pagamento <= ?"
-            " ORDER BY prazo_pagamento, id", (para_texto(agora),))
+            "SELECT leilao_id FROM transacoes t WHERE status = 'aguardando pagamento' AND prazo_pagamento <= ?"
+            " AND NOT EXISTS (SELECT 1 FROM cobrancas_pix p WHERE p.leilao_id = t.leilao_id"
+            " AND p.status = 'informada') ORDER BY prazo_pagamento, id", (para_texto(agora),))
         return self._carregar([linha["leilao_id"] for linha in linhas])
 
     def arrematados_por(self, cliente_id: int) -> list[Leilao]:

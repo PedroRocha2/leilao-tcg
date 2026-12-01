@@ -1,6 +1,6 @@
 {% import "_icones.html" as icone %}
 {% macro campo(nome, rotulo, valor="", erro=None, tipo="text", autocomplete="off", inputmode=None, ajuda=None,
-               placeholder=None, foco=false, extras="") %}
+               placeholder=None, foco=false, extras="", obrigatorio=true) %}
 {% set descricao = [] %}
 {% if ajuda %}{% set _ = descricao.append("ajuda-" ~ nome) %}{% endif %}
 {% if erro %}{% set _ = descricao.append("erro-" ~ nome) %}{% endif %}
@@ -12,7 +12,7 @@
          {% if tipo != "password" %}value="{{ valor }}"{% endif %}
          {% if descricao %}aria-describedby="{{ descricao|join(' ') }}"{% endif %}
          {% if erro %}aria-invalid="true"{% endif %}
-         {% if foco %}autofocus{% endif %} required {{ extras|safe }}>
+         {% if foco %}autofocus{% endif %} {% if obrigatorio %}required{% endif %} {{ extras|safe }}>
   {% if ajuda %}<p class="campo__ajuda" id="ajuda-{{ nome }}">{{ ajuda }}</p>{% endif %}
   {% if erro %}<p class="campo__erro" id="erro-{{ nome }}">{{ icone.alerta() }}<span>{{ erro }}</span></p>{% endif %}
 </div>

@@ -17,7 +17,25 @@
   {{ campo("prazo_reoferta", "Prazo de aceite da reoferta ao segundo colocado (horas)", dados.prazo_reoferta,
            erros.get("prazo_reoferta"), inputmode="numeric",
            ajuda="Fica guardado para a reoferta ao segundo colocado, que ainda não está disponível no sistema.") }}
-  <p class="formulario__nota">A taxa e o incremento valem para os leilões criados depois de salvar; os que já existem mantêm os valores com que foram criados. O prazo de pagamento vale para os leilões que encerrarem depois de salvar.</p>
+  <fieldset class="formulario__grupo">
+    <legend>Pix da loja</legend>
+    <p class="formulario__nota">Com a chave cadastrada, quem arremata paga por Pix direto para a loja, com QR Code na página do arremate, e você confirma cada recebimento na aba Pix.{% if gateway_externo %} O Mercado Pago está configurado nesta loja: enquanto estiver, o pagamento é por ele e a chave abaixo não é usada.{% endif %}</p>
+    <div class="campo{% if erros.get('pix_tipo') %} campo--erro{% endif %}">
+      <label for="pix_tipo">Tipo da chave Pix</label>
+      <select id="pix_tipo" name="pix_tipo">
+        <option value=""{% if not dados.pix_tipo %} selected{% endif %}>Não receber por Pix pela chave{% if not gateway_externo %} (pagamento simulado, sem cobrança){% endif %}</option>
+        {% for valor, nome in tipos_de_chave.items() %}<option value="{{ valor }}"{% if valor == dados.pix_tipo %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+      </select>
+      {% if erros.get("pix_tipo") %}<p class="campo__erro">{{ icone.alerta() }}<span>{{ erros.pix_tipo }}</span></p>{% endif %}
+    </div>
+    {{ campo("pix_chave", "Chave Pix", dados.pix_chave, erros.get("pix_chave"), obrigatorio=false, extras='maxlength="100"',
+             ajuda="Como está cadastrada no banco da loja. Confira digitando um Pix de teste para ela.") }}
+    {{ campo("pix_recebedor", "Nome do recebedor", dados.pix_recebedor, erros.get("pix_recebedor"), obrigatorio=false,
+             ajuda="O titular da conta, com até 25 letras. O comprador confere esse nome antes de pagar.") }}
+    {{ campo("pix_cidade", "Cidade do recebedor", dados.pix_cidade, erros.get("pix_cidade"), obrigatorio=false,
+             ajuda="Com até 15 letras.") }}
+  </fieldset>
+  <p class="formulario__nota">A taxa e o incremento valem para os leilões criados depois de salvar; os que já existem mantêm os valores com que foram criados. O prazo de pagamento vale para os leilões que encerrarem depois de salvar. A chave Pix vale para os códigos gerados depois de salvar.</p>
   <button class="botao botao--primario" type="submit">Salvar configurações</button>
 </form>
 {% endblock %}

@@ -4,6 +4,8 @@ from collections.abc import Collection, Mapping
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from markupsafe import Markup
+
 from app.anuncio import foto_do_vendedor, pode_excluir
 from app.db import para_texto
 from app.dominio.contas import Cliente
@@ -11,6 +13,8 @@ from app.dominio.cpf import mascarar_cpf
 from app.dominio.dinheiro import NBSP, formatar_numero, formatar_reais, para_centavos
 from app.dominio.financeiro import StatusTransacao
 from app.dominio.leiloes import Carta, Leilao, StatusCarta, StatusLeilao
+from app.pix import qr_svg
+from app.repositorios.cobrancas_pix import RECEBIDAS, CobrancaPix, StatusCobrancaPix
 
 FUSO_DA_LOJA = ZoneInfo("America/Sao_Paulo")
 _DETALHE_DA_FOTO = {"frente": "frente da carta", "arte": "detalhe da arte", "canto": "detalhe do canto inferior",
@@ -22,6 +26,11 @@ _SITUACAO_DA_CARTA = {StatusCarta.APROVADA: "Aprovada (aguardando início)",
                       StatusCarta.ENTREGUE: "Entregue (repasse efetuado)"}
 _SITUACAO_DO_ARREMATE = {StatusTransacao.PAGO: "Pago, aguardando retirada",
                          StatusTransacao.NAO_PAGA: "Não pago no prazo"}
+_SITUACAO_DO_PIX = {StatusCobrancaPix.PENDENTE: "Sem aviso do comprador",
+                    StatusCobrancaPix.INFORMADA: "A conferir",
+                    StatusCobrancaPix.PAGA: "Recebido: quitou o arremate",
+                    StatusCobrancaPix.CREDITADA: "Recebido: foi para a carteira",
+                    StatusCobrancaPix.RECUSADA: "Não recebido"}
 _MOEDAS = {"USD": ("US$", "dólares"), "EUR": ("€", "euros")}
 
 
@@ -244,10 +253,11 @@ def meu_lance(leilao: Leilao, cliente: Cliente, agora: datetime) -> dict:
     }
 
 
-def arremate(leilao: Leilao, agora: datetime) -> dict:
-    """RF10."""
+def arremate(leilao: Leilao, agora: datetime, em_conferencia: bool = False) -> dict:
+    """RF10. `em_conferencia`: o comprador avisou de um Pix que a loja ainda não conferiu."""
     carta, transacao = leilao.carta, leilao.transacao
     aguardando = transacao.status == StatusTransacao.AGUARDANDO_PAGAMENTO
+    em_conferencia = em_conferencia and aguardando
     return {
         "id": leilao.id,
         "nome": carta.nome,
@@ -255,12 +265,61 @@ def arremate(leilao: Leilao, agora: datetime) -> dict:
         "foto": carta.fotos[0] if carta.fotos else None,
         "valor": formatar_reais(transacao.valor),
         "quando": data_hora(transacao.dataHora),
-        "situacao": _SITUACAO_DO_ARREMATE.get(transacao.status, transacao.status.capitalize()),
+        "situacao": ("Pix em conferência pela loja" if em_conferencia
+                     else _SITUACAO_DO_ARREMATE.get(transacao.status, transacao.status.capitalize())),
         "prazo": data_hora(transacao.prazoPagamento),
-        "pode_pagar": aguardando and agora < transacao.prazoPagamento,
+        "pode_pagar": aguardando and agora < transacao.prazoPagamento and not em_conferencia,
+        "em_conferencia": em_conferencia,
         # Só enquanto a carta paga espera a retirada.
         "codigo": transacao.codigoRetirada if transacao.status == StatusTransacao.PAGO else None,
         "entregue_em": data_hora(transacao.dataEntrega) if transacao.dataEntrega else None,
+    }
+
+
+def codigo_pix(cobranca: CobrancaPix, recebedor: str = "", com_qr: bool = False) -> dict:
+    """RF11: um código Pix de um arremate, para a página do comprador."""
+    return {
+        "id": cobranca.id,
+        "valor": formatar_reais(cobranca.valor),
+        "saldo": formatar_reais(cobranca.comSaldo) if cobranca.comSaldo > 0 else None,
+        "identificador": cobranca.identificador,
+        "codigo": cobranca.copiaECola,
+        "qr": Markup(qr_svg(cobranca.copiaECola)) if com_qr else None,
+        "recebedor": recebedor,
+        "criado_em": data_hora(cobranca.dataCriacao),
+        "informado_em": data_hora(cobranca.dataInformada) if cobranca.dataInformada else None,
+    }
+
+
+def pix_do_lojista(cobranca: CobrancaPix, leilao: Leilao, agora: datetime) -> dict:
+    """RF11: o Pix que o lojista confere no extrato, com o que a confirmação dele vai fazer."""
+    arremate = leilao.transacao
+    aguardando = arremate.status == StatusTransacao.AGUARDANDO_PAGAMENTO
+    # O saldo combinado pode ter sido gasto ou reservado para um saque depois de o código ser gerado.
+    sem_saldo = cobranca.comSaldo > 0 and not arremate.comprador.carteira.possuiSaldo(cobranca.comSaldo)
+    aberta = cobranca.status not in RECEBIDAS
+    return {
+        "id": cobranca.id,
+        "identificador": cobranca.identificador,
+        "valor": formatar_reais(cobranca.valor),
+        "saldo": formatar_reais(cobranca.comSaldo) if cobranca.comSaldo > 0 else None,
+        "comprador": arremate.comprador.nome,
+        "comprador_id": arremate.comprador.id,
+        "carta": leilao.carta.nome,
+        "leilao": leilao.id,
+        "situacao": _SITUACAO_DO_PIX[cobranca.status],
+        "criado_em": data_hora(cobranca.dataCriacao),
+        "informado_em": data_hora(cobranca.dataInformada) if cobranca.dataInformada else None,
+        "respondido_em": data_hora(cobranca.dataResposta) if cobranca.dataResposta else None,
+        "prazo": data_hora(arremate.prazoPagamento),
+        "prazo_vencido": arremate.aguardaDepoisDoPrazo(agora),
+        "sem_saldo": sem_saldo,
+        # Se não quita, o valor recebido vai para a carteira do comprador.
+        "quita": aguardando and not sem_saldo,
+        "pode_confirmar": aberta,
+        # Depois do prazo, o lojista responde se o Pix entrou dentro ou depois dele.
+        "pede_prazo": aberta and arremate.aguardaDepoisDoPrazo(agora),
+        "pode_recusar": cobranca.status == StatusCobrancaPix.INFORMADA,
     }
 
 

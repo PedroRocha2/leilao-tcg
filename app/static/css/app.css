@@ -781,6 +781,8 @@ a:hover { text-decoration-thickness: 2px; }
 .formulario__nota { font-size: 14px; color: var(--text-muted); }
 
 .formulario__par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
+.formulario__grupo { display: flex; flex-direction: column; gap: 20px; min-width: 0; margin: 0; padding: var(--s-5) 0 0; border: 0; border-top: 1px solid var(--border); }
+.formulario__grupo legend { float: left; width: 100%; padding: 0; font-size: 18px; font-weight: 600; }
 
 .campo label,
 .busca label { display: block; margin-bottom: var(--s-2); font-size: 15px; font-weight: 600; }
@@ -845,6 +847,33 @@ a:hover { text-decoration-thickness: 2px; }
 .cobranca h3 { font-size: 18px; }
 .cobranca p { margin-top: var(--s-2); font-size: 15px; color: var(--text-muted); }
 .cobranca__acoes { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-4); }
+.cobranca--alerta { box-shadow: inset 3px 0 0 var(--erro), var(--sombra-cartao); }
+.cobranca--alerta h3 { display: flex; align-items: flex-start; gap: var(--s-2); }
+.cobranca--alerta h3 svg { flex: none; margin-top: 1px; color: var(--erro); }
+.cobranca .campo__erro { color: var(--text); }
+
+/* Pix pela chave da loja: o QR é sempre preto no branco, com a margem que o leitor exige. */
+.pix { max-width: 640px; margin-top: var(--s-5); padding: var(--s-6); border-radius: var(--r-cartao); background: var(--grad-ouro) top / 100% 3px no-repeat, var(--grad-cartao); box-shadow: var(--sombra-cartao); }
+.pix h3 { font-size: 20px; font-weight: 600; }
+.pix__corpo { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: var(--s-5); align-items: start; margin-top: var(--s-5); }
+.pix__qr { padding: var(--s-2); border-radius: var(--r-midia); background: #fff; box-shadow: var(--sombra-1); }
+.pix__qr svg { display: block; width: 100%; height: auto; shape-rendering: crispEdges; }
+.pix__passos { display: grid; gap: var(--s-2); padding-left: 1.25em; font-size: 15px; color: var(--text-muted); }
+.pix__ficha { display: grid; gap: var(--s-2); margin-top: var(--s-4); font-size: 15px; }
+.pix__ficha div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-controle); background: var(--veu); }
+.pix__ficha dt { color: var(--text-muted); }
+.pix__ficha dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.pix__valor { color: var(--ouro); }
+.pix__copia { margin-top: var(--s-5); }
+.pix__copia textarea { min-height: 0; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; line-height: 1.45; overflow-wrap: anywhere; resize: none; }
+.pix__copia .botao { margin-top: var(--s-3); }
+.pix__copia .campo__ajuda:empty { display: none; }
+.pix form { margin-top: var(--s-5); }
+.pix__nota { margin-top: var(--s-3); font-size: 14px; color: var(--text-muted); }
+.pix__vencido { color: var(--ouro); font-weight: 600; white-space: nowrap; }
+.pix__outros { display: grid; gap: var(--s-2); margin-top: var(--s-3); padding: 0; list-style: none; font-size: 15px; }
+.pix__outros li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-controle); background: var(--veu); }
+.pix__outros li > span { min-width: 0; overflow-wrap: anywhere; }
 
 .meus-lances { display: grid; gap: var(--s-3); max-width: 960px; }
 .meu-lance {
@@ -935,6 +964,7 @@ a:hover { text-decoration-thickness: 2px; }
 .conta-abas--admin { align-items: flex-end; }
 .conta-abas--admin .conta-abas__lista { flex-wrap: wrap; gap: 0 var(--s-5); overflow: visible; }
 .admin__nota { max-width: 720px; margin: calc(-1 * var(--s-3)) 0 var(--s-5); font-size: 15px; color: var(--text-muted); }
+.admin__nota--solta { margin-top: calc(-1 * var(--s-2)); }
 .admin__id { color: var(--text-muted); font-size: 13px; }
 .admin__duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-6); align-items: start; max-width: 1080px; }
 .admin__duas .formulario { margin-top: 0; }
@@ -1002,6 +1032,9 @@ a:hover { text-decoration-thickness: 2px; }
 @media (max-width: 767px) {
   .entrega-pendente { grid-template-columns: 56px minmax(0, 1fr); }
   .entrega-pendente__acao { grid-column: 2; }
+  .pix { padding: var(--s-5); }
+  .pix__corpo { grid-template-columns: minmax(0, 1fr); }
+  .pix__qr { width: min(100%, 296px); margin: 0 auto; }
 }
 .periodo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-4); margin-bottom: var(--s-6); }
 .periodo .campo { width: 200px; }

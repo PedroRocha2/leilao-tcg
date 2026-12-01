@@ -22,18 +22,24 @@ class RepositorioLoja:
             incrementoMinimo=de_centavos(linha["incremento_minimo_centavos"]),
             prazoPagamentoHoras=linha["prazo_pagamento_horas"],
             prazoReofertaHoras=linha["prazo_reoferta_horas"],
+            pixTipo=linha["pix_tipo"], pixChave=linha["pix_chave"], pixRecebedor=linha["pix_recebedor"],
+            pixCidade=linha["pix_cidade"],
         )
 
     def salvar_configuracao(self, configuracao: ConfiguracaoLoja) -> None:
         self.conexao.execute(
             "INSERT INTO configuracao_loja (id, taxa_percentual, incremento_minimo_centavos,"
-            " prazo_pagamento_horas, prazo_reoferta_horas) VALUES (1, ?, ?, ?, ?)"
+            " prazo_pagamento_horas, prazo_reoferta_horas, pix_tipo, pix_chave, pix_recebedor, pix_cidade)"
+            " VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (id) DO UPDATE SET taxa_percentual = excluded.taxa_percentual,"
             " incremento_minimo_centavos = excluded.incremento_minimo_centavos,"
             " prazo_pagamento_horas = excluded.prazo_pagamento_horas,"
-            " prazo_reoferta_horas = excluded.prazo_reoferta_horas",
+            " prazo_reoferta_horas = excluded.prazo_reoferta_horas, pix_tipo = excluded.pix_tipo,"
+            " pix_chave = excluded.pix_chave, pix_recebedor = excluded.pix_recebedor,"
+            " pix_cidade = excluded.pix_cidade",
             (str(configuracao.taxaPercentual), para_centavos(configuracao.incrementoMinimo),
-             configuracao.prazoPagamentoHoras, configuracao.prazoReofertaHoras))
+             configuracao.prazoPagamentoHoras, configuracao.prazoReofertaHoras, configuracao.pixTipo,
+             configuracao.pixChave, configuracao.pixRecebedor, configuracao.pixCidade))
 
     def registrar(self, operacao: str, agora: datetime, usuario_id: int | None = None,
                   valor: Decimal | None = None, ip: str | None = None, detalhe: str = "") -> None:

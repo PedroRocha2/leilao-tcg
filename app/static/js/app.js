@@ -436,6 +436,26 @@
     });
   }
 
+  // Sem área de transferência, o botão continua escondido e o código é copiado à mão.
+  function iniciarCopia() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-copiar]"), function (botao) {
+      var campo = document.getElementById(botao.dataset.copiar);
+      var aviso = document.getElementById(botao.dataset.copiarAviso);
+      if (!campo || !aviso) return;
+      campo.addEventListener("focus", function () { campo.select(); });
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      botao.hidden = false;
+      botao.addEventListener("click", function () {
+        navigator.clipboard.writeText(campo.value).then(function () {
+          aviso.textContent = "Código copiado. Cole no aplicativo do seu banco.";
+        }, function () {
+          campo.focus();
+          aviso.textContent = "Não deu para copiar. O código está selecionado: copie com Ctrl+C.";
+        });
+      });
+    });
+  }
+
   // Reduz as fotos grandes antes do envio; sem suporte, vai o arquivo original.
   function iniciarFotosDoVendedor() {
     var campo = document.querySelector("[data-fotos-do-vendedor]");
@@ -510,6 +530,7 @@
   iniciarFiltroDeCartas();
   iniciarFotosDoVendedor();
   iniciarAvisoAoSair();
+  iniciarCopia();
   iniciarContagens();
   iniciarAbas();
   iniciarGaleria();

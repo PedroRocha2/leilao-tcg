@@ -363,6 +363,17 @@ Os raios são escalonados: mais fechados nos controles e mais abertos nos contê
   painel, que no celular fica antes da lista e começa recolhido.
 - **Criar leilão:** só o título, sem texto de apoio abaixo dele; 48 px entre o título, os jogos, o campo do
   nome e as cartas.
+- **Painel do Pix** (pagar o arremate com a chave Pix da loja): degradê do card com o filete dourado no alto,
+  como o saldo. O QR Code vai sobre um quadrado branco de cantos `midia`: é sempre preto no branco, com a
+  margem de quatro módulos que o leitor exige, e nunca recebe as cores do tema. Tem 264 px no desktop, ao
+  lado dos passos e da ficha (recebedor, valor em `--ouro` e identificador, em linhas com o véu azul), e até
+  296 px no celular, centralizado acima deles. Abaixo ficam o Pix copia e cola, em fonte monoespaçada num
+  campo só de leitura, o botão secundário de copiar (que só aparece com JavaScript) e o botão primário "Já
+  paguei: avisar a loja". O Pix em conferência, o recusado e os outros códigos do arremate usam o card de
+  aviso com a barra lateral azul (vermelha, com ícone, no recusado).
+- **Pix na administração:** tabela larga, com o identificador em algarismos tabulares. O "prazo vencido"
+  vai em `--ouro`, porque é o que pede a atenção do lojista. O botão primário diz o que a confirmação faz
+  ("quita o arremate" ou "vai para a carteira").
 - **Abas:** texto `--text-muted`; a ativa fica em `--text` com sublinhado de 3 px no degradê da marca,
   sobre uma linha-base em `--border`.
 - **Lista de definição** (Detalhes, Perfil): linhas alternadas com o véu azul, rótulo à esquerda e valor à direita.

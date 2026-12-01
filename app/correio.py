@@ -1,7 +1,9 @@
 import smtplib
 import ssl
+from datetime import datetime
 from email.message import EmailMessage
 
+from app.apresentacao import FUSO_DA_LOJA
 from app.dominio.dinheiro import formatar_reais
 from app.dominio.leiloes import Leilao
 
@@ -84,3 +86,69 @@ def aviso_de_pagamento(leilao: Leilao, link: str | None = None) -> tuple[str, st
         linhas += ["", f"O código também fica em Minha Conta > Arremates: {link}"]
     linhas += ["", "Leilão TCG"]
     return f"Pagamento confirmado: {carta.nome}", "\n".join(linhas)
+
+
+def _data_hora_do_aviso(momento: datetime) -> str:
+    return momento.astimezone(FUSO_DA_LOJA).strftime("%d/%m/%Y às %H:%M")
+
+
+def _texto_do_aviso(nome: str, linhas: list[str], link: str | None, texto_do_link: str) -> str:
+    mensagem = [f"Olá, {nome}.", "", *linhas]
+    if link:
+        mensagem += ["", f"{texto_do_link}: {link}"]
+    mensagem += ["", "Leilão TCG"]
+    return "\n".join(mensagem)
+
+
+def aviso_de_aprovacao(leilao: Leilao, agora: datetime, link: str | None = None) -> tuple[str, str]:
+    carta = leilao.carta
+    fim = _data_hora_do_aviso(leilao.dataFimPrevista)
+    if leilao.estaAberto(agora):
+        horario = f"O leilão já está recebendo lances e termina em {fim}."
+    else:
+        inicio = _data_hora_do_aviso(leilao.dataInicio)
+        horario = f"O leilão começa em {inicio} e termina em {fim}."
+    linhas = [
+        f"A loja conferiu {carta.nome}, {carta.edicao}, e aprovou o leilão.",
+        horario,
+        f"Lance inicial: {formatar_reais(leilao.lanceInicial)}",
+    ]
+    return f"Leilão aprovado: {carta.nome}", _texto_do_aviso(carta.vendedor.nome, linhas, link, "Veja o leilão")
+
+
+def aviso_de_recusa(leilao: Leilao, link: str | None = None) -> tuple[str, str]:
+    carta = leilao.carta
+    linhas = [
+        f"A loja recusou o leilão de {carta.nome}, {carta.edicao}.",
+        f"Motivo: {leilao.motivoRecusa}",
+    ]
+    return f"Leilão recusado: {carta.nome}", _texto_do_aviso(carta.vendedor.nome, linhas, link, "Acesse Vender")
+
+
+def aviso_de_arremate(leilao: Leilao, link: str | None = None) -> tuple[str, str]:
+    arremate, carta = leilao.transacao, leilao.carta
+    linhas = [
+        f"Você arrematou {carta.nome}, {carta.edicao}, por {formatar_reais(arremate.valor)}.",
+        f"Pague até {_data_hora_do_aviso(arremate.prazoPagamento)} em Minha Conta > Arremates.",
+        "O código de retirada chega por e-mail depois do pagamento.",
+    ]
+    texto = _texto_do_aviso(arremate.comprador.nome, linhas, link, "Acesse Meus arremates")
+    return f"Você arrematou: {carta.nome}", texto
+
+
+def aviso_de_encerramento(leilao: Leilao, link: str | None = None) -> tuple[str, str]:
+    arremate, carta = leilao.transacao, leilao.carta
+    if arremate is None:
+        linhas = [
+            f"O leilão de {carta.nome}, {carta.edicao}, terminou sem lances.",
+            "Retire a carta na loja.",
+        ]
+    else:
+        linhas = [
+            f"O leilão de {carta.nome}, {carta.edicao}, terminou com a carta arrematada "
+            f"por {formatar_reais(arremate.valor)}.",
+            f"Taxa da loja: {formatar_reais(arremate.taxa)}",
+            f"Você recebe {formatar_reais(arremate.valorLiquido)} na carteira quando o comprador retirar a carta.",
+            f"O comprador tem até {_data_hora_do_aviso(arremate.prazoPagamento)} para pagar.",
+        ]
+    return f"Leilão encerrado: {carta.nome}", _texto_do_aviso(carta.vendedor.nome, linhas, link, "Acesse Vender")

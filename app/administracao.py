@@ -12,6 +12,7 @@ from app.dominio.dinheiro import ValorMonetarioInvalido, ler_reais
 from app.dominio.financeiro import OperacaoRecusada, Saque, StatusSaque, StatusTransacao
 from app.dominio.leiloes import CONDICOES, Leilao, StatusCarta, StatusLeilao
 from app.dominio.loja import ConfiguracaoLoja
+from app.pix import TIPOS_DE_CHAVE, PixInvalido, normalizar_chave, normalizar_cidade, normalizar_recebedor
 from app.repositorios import RepositorioClientes, RepositorioLeiloes, RepositorioLoja
 
 
@@ -108,8 +109,9 @@ def remover_carta(leiloes: RepositorioLeiloes, leilao: Leilao, pasta_de_fotos: P
 
 
 def configurar_loja(loja: RepositorioLoja, taxa: str, incremento: str, prazo_pagamento: str,
-                    prazo_reoferta: str) -> ConfiguracaoLoja:
-    """RF15: taxa e incremento só valem para leilões novos (RN17)."""
+                    prazo_reoferta: str, pix_tipo: str = "", pix_chave: str = "", pix_recebedor: str = "",
+                    pix_cidade: str = "") -> ConfiguracaoLoja:
+    """RF15: taxa e incremento só valem para leilões novos (RN17). Sem `pix_tipo`, a loja não recebe por Pix."""
     erros: dict[str, str] = {}
     valores: dict[str, object] = {}
     try:
@@ -130,6 +132,18 @@ def configurar_loja(loja: RepositorioLoja, taxa: str, incremento: str, prazo_pag
             valores[atributo] = int(texto)
         else:
             erros[campo] = "Informe o prazo em horas inteiras, de 1 a 720."
+    if pix_tipo in TIPOS_DE_CHAVE:
+        valores["pixTipo"] = pix_tipo
+        for campo, atributo, normalizar, texto in (
+                ("pix_chave", "pixChave", lambda chave: normalizar_chave(pix_tipo, chave), pix_chave),
+                ("pix_recebedor", "pixRecebedor", normalizar_recebedor, pix_recebedor),
+                ("pix_cidade", "pixCidade", normalizar_cidade, pix_cidade)):
+            try:
+                valores[atributo] = normalizar(texto or "")
+            except PixInvalido as invalido:
+                erros[campo] = str(invalido)
+    elif pix_tipo:
+        erros["pix_tipo"] = "Escolha o tipo da chave Pix."
     if erros:
         raise DadosInvalidos(erros)
     configuracao = ConfiguracaoLoja(**valores)

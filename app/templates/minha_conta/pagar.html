@@ -7,8 +7,80 @@
 <div class="saldo">
   <p class="rotulo" translate="no">{{ item.nome }} <span aria-hidden="true">·</span> {{ item.edicao }}</p>
   <p class="valor-grande">{{ item.valor }}</p>
-  <p class="saldo__nota">Pague até {{ item.prazo }}. Depois do pagamento, retire a carta na loja com o código de retirada.</p>
+  <p class="saldo__nota">{% if pix_conferencia %}Prazo de pagamento: {{ item.prazo }}.{% else %}Pague até {{ item.prazo }}.{% endif %} Depois do pagamento, retire a carta na loja com o código de retirada.</p>
 </div>
+
+{% if pix_conferencia %}
+<section class="cobranca" aria-labelledby="titulo-conferencia">
+  <h3 id="titulo-conferencia">Pix em conferência pela loja</h3>
+  <p>Você avisou em {{ pix_conferencia.informado_em }} que pagou {{ pix_conferencia.valor }} por Pix, com o identificador <span translate="no">{{ pix_conferencia.identificador }}</span>. A loja confere o recebimento no extrato. Com o Pix confirmado{% if pix_conferencia.saldo %} e os {{ pix_conferencia.saldo }} combinados ainda disponíveis no saldo da sua carteira{% endif %}, o arremate fica pago e o código de retirada aparece em Arremates e vai para o seu e-mail.</p>
+  <p>Enquanto a loja não responde, o prazo de pagamento não tira a carta de você.</p>
+  {% if erro %}<p class="campo__erro" role="alert">{{ icone.alerta() }}<span>{{ erro }}</span></p>{% endif %}
+</section>
+{% else %}
+{% if pix_recusado %}
+<section class="cobranca cobranca--alerta" aria-labelledby="titulo-recusado">
+  <h3 id="titulo-recusado">{{ icone.alerta() }}A loja não encontrou o seu Pix</h3>
+  <p>O Pix de {{ pix_recusado.valor }} com o identificador <span translate="no">{{ pix_recusado.identificador }}</span> não apareceu no extrato da loja. Se você pagou, fale com a loja e leve o comprovante. Se não pagou, pague e avise de novo até {{ item.prazo }}.</p>
+</section>
+{% endif %}
+{% if pix_creditado %}
+<section class="cobranca" aria-labelledby="titulo-creditado">
+  <h3 id="titulo-creditado">O seu Pix foi para a sua carteira</h3>
+  <p>A loja recebeu o Pix de {{ pix_creditado.valor }} com o identificador <span translate="no">{{ pix_creditado.identificador }}</span>, mas ele não quitou este arremate{% if pix_creditado.saldo %}: os {{ pix_creditado.saldo }} combinados não estavam mais disponíveis no saldo{% endif %}. O valor está no saldo da sua carteira e você pode usá-lo para pagar até {{ item.prazo }}.</p>
+</section>
+{% endif %}
+
+{% if pix_codigo %}
+<section class="pix" aria-labelledby="titulo-pix">
+  <h3 id="titulo-pix">Pague {{ pix_codigo.valor }} com Pix</h3>
+  <div class="pix__corpo">
+    <div class="pix__qr" role="img" aria-label="QR Code do Pix de {{ pix_codigo.valor }} para {{ pix_codigo.recebedor }}">{{ pix_codigo.qr }}</div>
+    <div class="pix__dados">
+      <ol class="pix__passos">
+        <li>Abra o aplicativo do seu banco e escolha pagar com Pix.</li>
+        <li>Leia o QR Code ou cole o código do Pix copia e cola.</li>
+        <li>Confira o recebedor e o valor, pague e volte aqui para avisar a loja.</li>
+      </ol>
+      <dl class="pix__ficha">
+        <div><dt>Recebedor</dt><dd translate="no">{{ pix_codigo.recebedor }}</dd></div>
+        <div><dt>Valor</dt><dd class="pix__valor">{{ pix_codigo.valor }}</dd></div>
+        <div><dt>Identificador</dt><dd translate="no">{{ pix_codigo.identificador }}</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="campo pix__copia">
+    <label for="pix-codigo">Pix copia e cola</label>
+    <textarea id="pix-codigo" rows="3" readonly spellcheck="false" translate="no" aria-describedby="pix-copiado">{{ pix_codigo.codigo }}</textarea>
+    <button class="botao botao--secundario botao--menor" type="button" data-copiar="pix-codigo" data-copiar-aviso="pix-copiado" hidden>Copiar código</button>
+    <p class="campo__ajuda" id="pix-copiado" role="status"></p>
+  </div>
+  {% if pix_codigo.saldo %}<p class="pix__nota">Os outros {{ pix_codigo.saldo }} saem do saldo da sua carteira quando a loja confirmar o Pix.</p>{% endif %}
+  <form method="post" action="{{ url_for('minha_conta.informar_pix', leilao_id=item.id, cobranca_id=pix_codigo.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="botao botao--primario botao--largo" type="submit">Já paguei: avisar a loja</button>
+  </form>
+  <p class="pix__nota">O arremate fica pago quando a loja confirma o recebimento. Pague e avise até {{ item.prazo }}.</p>
+</section>
+{% endif %}
+
+{% if pix_outros %}
+<section class="cobranca" aria-labelledby="titulo-outros">
+  <h3 id="titulo-outros">{% if pix_codigo %}Outros códigos Pix deste arremate{% else %}Códigos Pix que você já gerou{% endif %}</h3>
+  <p>Se você pagou um destes códigos, avise a loja por aqui. Para um pagamento novo, use {% if pix_codigo %}o QR Code acima{% else %}um código novo{% endif %}.</p>
+  <ul class="pix__outros">
+    {% for outro in pix_outros %}
+    <li>
+      <span><strong translate="no">{{ outro.identificador }}</strong> <span aria-hidden="true">·</span> {{ outro.valor }}{% if outro.saldo %} + {{ outro.saldo }} do saldo{% endif %} <span aria-hidden="true">·</span> gerado em {{ outro.criado_em }}</span>
+      <form method="post" action="{{ url_for('minha_conta.informar_pix', leilao_id=item.id, cobranca_id=outro.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="botao botao--secundario botao--menor" type="submit">Já paguei este<span class="vh"> (código {{ outro.identificador }})</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 {% if cobranca %}
 <section class="cobranca" aria-labelledby="titulo-cobranca">
@@ -24,9 +96,25 @@
 </section>
 {% endif %}
 
+{# Com o código na tela e sem saldo na carteira, não há mais nada a escolher. #}
+{% if erro or not pix_codigo or tem_saldo %}
 <form class="formulario formulario--estreito" method="post" action="{{ url_for('minha_conta.pagar', leilao_id=item.id) }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   {% if erro %}<p class="campo__erro" role="alert">{{ icone.alerta() }}<span>{{ erro }}</span></p>{% endif %}
+  {% if pela_chave and saldo_cobre %}
+  <p class="formulario__nota">O saldo da sua carteira ({{ saldo }} disponíveis) cobre este arremate. Se preferir, pague por Pix para a loja, com QR Code ou Pix copia e cola: nesse caso o arremate fica pago quando a loja confirma o recebimento.</p>
+  <button class="botao botao--primario botao--largo" type="submit" name="usar_saldo" value="sim">Pagar {{ item.valor }} com o saldo</button>
+  <button class="botao botao--secundario botao--largo" type="submit">Gerar código Pix</button>
+  {% elif pela_chave %}
+  {% if tem_saldo %}
+  <label class="opcao">
+    <input type="checkbox" name="usar_saldo" value="sim" {% if usar_saldo or (pix_codigo and pix_codigo.saldo) %}checked{% endif %}>
+    <span>Usar o saldo da carteira ({{ saldo }} disponíveis); faltam {{ restante }}</span>
+  </label>
+  {% endif %}
+  <p class="formulario__nota">{% if tem_saldo %}O que o saldo não cobrir{% else %}O pagamento{% endif %} é feito por Pix para a loja, com QR Code ou Pix copia e cola. O arremate fica pago quando a loja confirma o recebimento{% if tem_saldo %}; o saldo da carteira só é debitado nessa hora{% endif %}.</p>
+  <button class="botao botao--primario botao--largo" type="submit">{% if pix_codigo %}Atualizar código Pix{% else %}Gerar código Pix{% endif %}</button>
+  {% else %}
   {% if tem_saldo %}
   <label class="opcao">
     <input type="checkbox" name="usar_saldo" value="sim" {% if usar_saldo %}checked{% endif %}>
@@ -46,5 +134,8 @@
   <p class="formulario__nota">Este ambiente não faz cobrança de verdade: o gateway de pagamento confirma o Pix ou o cartão na hora.</p>
   <button class="botao botao--primario botao--largo" type="submit">Pagar {{ item.valor }}</button>
   {% endif %}
+  {% endif %}
 </form>
+{% endif %}
+{% endif %}
 {% endblock %}

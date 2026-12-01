@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+from datetime import datetime
 from decimal import Decimal
 from functools import wraps
 from urllib.parse import urlsplit
@@ -8,11 +9,14 @@ from flask import current_app, g, redirect, render_template, request, session, u
 
 from app.anuncio import PREFIXO_DAS_FOTOS
 from app.apresentacao import slug
-from app.correio import CorreioIndisponivel, aviso_de_pagamento
+from app.correio import (CorreioIndisponivel, aviso_de_aprovacao, aviso_de_arremate, aviso_de_encerramento,
+                         aviso_de_pagamento, aviso_de_recusa)
 from app.db import obter_conexao
 from app.dominio.contas import Administrador, Cliente, Usuario
+from app.dominio.leiloes import Leilao
 from app.repositorios import RepositorioClientes, RepositorioLeiloes, RepositorioLoja
 from app.repositorios.cobrancas import Cobranca, RepositorioCobrancas, StatusCobranca
+from app.repositorios.cobrancas_pix import RepositorioCobrancasPix
 
 
 def repositorios() -> tuple[RepositorioClientes, RepositorioLeiloes]:
@@ -27,6 +31,10 @@ def loja() -> RepositorioLoja:
 
 def cobrancas() -> RepositorioCobrancas:
     return RepositorioCobrancas(obter_conexao())
+
+
+def cobrancas_pix() -> RepositorioCobrancasPix:
+    return RepositorioCobrancasPix(obter_conexao())
 
 
 TAMANHO_DA_BUSCA = 80
@@ -129,9 +137,14 @@ def registrar_operacao(operacao: str, valor: Decimal | None = None, detalhe: str
     loja().registrar(operacao, agora(), usuario.id if usuario else None, valor, request.remote_addr, detalhe)
 
 
-def url_publica(endpoint: str, **valores) -> str | None:
-    """None sem endereço https público: o gateway não aceita os da própria máquina."""
-    base = (current_app.config.get("URL_PUBLICA") or request.url_root).rstrip("/")
+def url_publica(endpoint: str, *, aceitar_url_do_pedido: bool = True, **valores) -> str | None:
+    """None sem endereço HTTPS público. Avisos de leilão exigem o endereço configurado."""
+    base = current_app.config.get("URL_PUBLICA")
+    if not base:
+        if not aceitar_url_do_pedido:
+            return None
+        base = request.url_root
+    base = base.rstrip("/")
     partes = urlsplit(base)
     if partes.scheme != "https" or partes.hostname in (None, "localhost", "127.0.0.1", "::1"):
         return None
@@ -156,6 +169,35 @@ def avisar_pagamento_confirmado(leilao) -> None:
         current_app.config["CORREIO"].enviar(leilao.transacao.comprador.email, assunto, texto)
     except CorreioIndisponivel as falha:
         current_app.logger.warning("E-mail do código de retirada do leilão %s não enviado: %s", leilao.id, falha)
+
+
+def _enviar_aviso_de_leilao(leilao: Leilao, destinatario: str, aviso: tuple[str, str]) -> None:
+    _, arroba, dominio = destinatario.rpartition("@")
+    if arroba and dominio.rstrip(".").casefold().endswith(".invalid"):
+        return
+    assunto, texto = aviso
+    try:
+        current_app.config["CORREIO"].enviar(destinatario, assunto, texto)
+    except CorreioIndisponivel as falha:
+        current_app.logger.warning("E-mail do leilão %s não enviado (%s): %s", leilao.id, assunto, falha)
+
+
+def avisar_leilao_aprovado(leilao: Leilao, momento: datetime) -> None:
+    link = url_publica("leiloes.detalhe", aceitar_url_do_pedido=False, leilao_id=leilao.id)
+    _enviar_aviso_de_leilao(leilao, leilao.carta.vendedor.email, aviso_de_aprovacao(leilao, momento, link))
+
+
+def avisar_leilao_recusado(leilao: Leilao) -> None:
+    link = url_publica("anuncios.meus_leiloes", aceitar_url_do_pedido=False)
+    _enviar_aviso_de_leilao(leilao, leilao.carta.vendedor.email, aviso_de_recusa(leilao, link))
+
+
+def avisar_leilao_encerrado(leilao: Leilao) -> None:
+    if leilao.transacao is not None:
+        link = url_publica("minha_conta.arremates", aceitar_url_do_pedido=False)
+        _enviar_aviso_de_leilao(leilao, leilao.transacao.comprador.email, aviso_de_arremate(leilao, link))
+    link = url_publica("anuncios.meus_leiloes", aceitar_url_do_pedido=False)
+    _enviar_aviso_de_leilao(leilao, leilao.carta.vendedor.email, aviso_de_encerramento(leilao, link))
 
 
 def login_obrigatorio(rota):

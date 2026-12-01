@@ -241,9 +241,9 @@ def test_administracao_cabe_no_celular(servidor, browser):
     page.click("form.formulario button[type=submit]")
     page.wait_for_url("**/admin/leiloes")
     abas = medir_todos(page, ".conta-abas .aba")
-    assert len(abas) == 9 and all(a >= ALVO_MINIMO and d <= 360 for _, a, d in abas)
-    for caminho in ("leiloes", "entregas", "saques", "usuarios", "usuarios/2", "cartas", "cartas/1", "historico",
-                    "financeiro", "configuracoes", "auditoria"):
+    assert len(abas) == 10 and all(a >= ALVO_MINIMO and d <= 360 for _, a, d in abas)
+    for caminho in ("leiloes", "pix", "entregas", "saques", "usuarios", "usuarios/2", "cartas", "cartas/1",
+                    "historico", "financeiro", "configuracoes", "auditoria"):
         page.goto(f"{servidor['url']}/admin/{caminho}")
         pagina = largura_da_pagina(page)
         assert pagina["rolagem"] <= pagina["janela"], f"/admin/{caminho} rola na horizontal"

@@ -10,7 +10,7 @@ from flask import current_app, g
 SCHEMA = Path(__file__).with_name("schema.sql")
 # schema.sql é a versão base; cada incremento também atualiza bancos existentes, sem perder dados.
 VERSAO_BASE = 4
-INCREMENTOS = {5: Path(__file__).with_name("schema_v5.sql"), 6: Path(__file__).with_name("schema_v6.sql")}
+INCREMENTOS = {versao: Path(__file__).with_name(f"schema_v{versao}.sql") for versao in (5, 6, 7)}
 VERSAO_DO_ESQUEMA = max(INCREMENTOS)
 
 

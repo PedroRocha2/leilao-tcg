@@ -398,6 +398,12 @@ def test_rf04_lojista_remove_cadastro_invalido_mas_nao_carta_com_leilao_em_andam
     assert banco.execute("SELECT COUNT(*) FROM leiloes WHERE id = 1").fetchone()[0] == 1
 
 
+def configuracao_da_loja(banco):
+    return tuple(banco.execute(
+        "SELECT id, taxa_percentual, incremento_minimo_centavos, prazo_pagamento_horas, prazo_reoferta_horas"
+        " FROM configuracao_loja").fetchone())
+
+
 def test_rf15_e_rn17_configuracao_vale_para_os_leiloes_criados_depois(app, ana, admin, banco):
     pagina = admin.get("/admin/configuracoes").get_data(as_text=True)
     for valor in ('value="10,00"', 'value="5,00"', 'value="48"', 'value="24"'):
@@ -406,7 +412,7 @@ def test_rf15_e_rn17_configuracao_vale_para_os_leiloes_criados_depois(app, ana, 
     salvo = admin.post("/admin/configuracoes", data={
         "csrf_token": CSRF, "taxa": "12,5", "incremento": "10,00", "prazo_pagamento": "24", "prazo_reoferta": "12"})
     assert salvo.status_code == 303
-    assert tuple(banco.execute("SELECT * FROM configuracao_loja").fetchone()) == (1, "12.5", 1000, 24, 12)
+    assert configuracao_da_loja(banco) == (1, "12.5", 1000, 24, 12)
 
     assert "O incremento mínimo entre lances é R$ 10,00" in ana.get(
         "/vender/novo?jogo=pokemon&carta=base1-4").get_data(as_text=True)
@@ -428,7 +434,7 @@ def test_rf15_configuracao_invalida_nao_e_gravada(admin, banco, campo, valor, me
     dados = {"csrf_token": CSRF, "taxa": "10", "incremento": "5,00", "prazo_pagamento": "48", "prazo_reoferta": "24"}
     resposta = admin.post("/admin/configuracoes", data={**dados, campo: valor})
     assert resposta.status_code == 422 and mensagem in resposta.get_data(as_text=True)
-    assert tuple(banco.execute("SELECT * FROM configuracao_loja").fetchone()) == (1, "10.00", 500, 48, 24)
+    assert configuracao_da_loja(banco) == (1, "10.00", 500, 48, 24)
 
 
 def test_rf10_arremate_mostra_ao_vencedor_valor_e_prazo_e_o_codigo_de_retirada_so_depois_de_pagar(app, ana, banco):

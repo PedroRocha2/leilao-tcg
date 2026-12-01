@@ -5,8 +5,8 @@ from app.andamento import encerrar_leiloes_vencidos, expirar_pagamentos, iniciar
 from app.apresentacao import data, data_hora, fotos_do_vendedor, percentual
 from app.dominio.cpf import formatar_cpf
 from app.dominio.dinheiro import formatar_reais
-from app.rotas.comum import (administrador_atual, agora, busca_do_topo, caminho_atual, cliente_atual, csrf_valido,
-                             loja, quer_json, repositorios, token_csrf, url_da_foto)
+from app.rotas.comum import (administrador_atual, agora, avisar_leilao_encerrado, busca_do_topo, caminho_atual,
+                             cliente_atual, csrf_valido, loja, quer_json, repositorios, token_csrf, url_da_foto)
 
 # Pedidos de imagem não leem leilões: não precisam conferir o relógio.
 _SO_ARQUIVOS = ("static", "leiloes.foto", "anuncios.miniatura")
@@ -51,7 +51,8 @@ def registrar(app) -> None:
         # RF19: o que o sistema faz sozinho também entra no log, sem usuário e sem IP.
         for leilao in iniciar_leiloes_aprovados(leiloes, momento):
             registro.registrar("início automático de leilão", momento, detalhe=f"leilão {leilao.id}")
-        for leilao in encerrar_leiloes_vencidos(leiloes, momento, registro.configuracao().prazoDePagamento):
+        encerrados = encerrar_leiloes_vencidos(leiloes, momento, registro.configuracao().prazoDePagamento)
+        for leilao in encerrados:
             arremate = leilao.transacao
             registro.registrar("encerramento automático de leilão", momento,
                                valor=arremate.valor if arremate else None,
@@ -59,6 +60,8 @@ def registrar(app) -> None:
         for leilao in expirar_pagamentos(leiloes, clientes, momento):
             registro.registrar("prazo de pagamento expirado", momento, leilao.transacao.comprador.id,
                                leilao.transacao.valor, detalhe=f"leilão {leilao.id}: descumprimento registrado")
+        for leilao in encerrados:
+            avisar_leilao_encerrado(leilao)
 
     @app.context_processor
     def contexto_comum():

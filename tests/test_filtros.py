@@ -444,8 +444,17 @@ def test_banco_da_versao_anterior_ganha_a_tabela_e_os_atributos_sem_perder_dados
     caminho = str(tmp_path / "antigo.sqlite3")
     db.preparar_banco(caminho, administrador={"login": "adm", "senha": "segredo-forte", "iteracoes": ITERACOES_DE_TESTE})
     conexao = conectar(caminho)
-    # Volta o banco para a versão 5: sem a tabela de atributos e com uma carta cadastrada por um vendedor.
+    # Volta o banco para a versão 5: sem a tabela de atributos (6), sem o Pix da loja (7), com uma cobrança do
+    # Mercado Pago e com uma carta cadastrada por um vendedor.
     conexao.execute("DROP TABLE carta_atributos")
+    conexao.execute("DROP TABLE cobrancas_pix")
+    for coluna in ("pix_tipo", "pix_chave", "pix_recebedor", "pix_cidade"):
+        conexao.execute(f"ALTER TABLE configuracao_loja DROP COLUMN {coluna}")
+    conexao.execute("UPDATE configuracao_loja SET prazo_pagamento_horas = 72")
+    conexao.execute(
+        "INSERT INTO cobrancas (leilao_id, referencia, valor_centavos, checkout_id, checkout_url, status,"
+        " data_criacao) VALUES (1, 'leilao-1-abc', 12000, 'pref-1', 'https://mp.exemplo/1', 'pendente',"
+        " '2026-10-14T15:00:00.000+00:00')")
     conexao.execute("PRAGMA user_version = 5")
     vendedor = conexao.execute("SELECT usuario_id FROM clientes LIMIT 1").fetchone()[0]
     jogo = conexao.execute("SELECT id FROM jogos WHERE nome = ?", (POKEMON,)).fetchone()[0]
@@ -459,8 +468,14 @@ def test_banco_da_versao_anterior_ganha_a_tabela_e_os_atributos_sem_perder_dados
     db.preparar_banco(caminho)
     db.preparar_banco(caminho)
     conexao = conectar(caminho)
-    assert conexao.execute("PRAGMA user_version").fetchone()[0] == db.VERSAO_DO_ESQUEMA == 6
+    assert conexao.execute("PRAGMA user_version").fetchone()[0] == db.VERSAO_DO_ESQUEMA == 7
     assert conexao.execute("SELECT COUNT(*) FROM cartas").fetchone()[0] == cartas == 16
+    # Versão 7: a loja começa sem chave Pix, e o que já existia continua como estava.
+    assert tuple(conexao.execute(
+        "SELECT prazo_pagamento_horas, pix_tipo, pix_chave, pix_recebedor, pix_cidade FROM configuracao_loja"
+    ).fetchone()) == (72, "", "", "", "")
+    assert conexao.execute("SELECT COUNT(*) FROM cobrancas_pix").fetchone()[0] == 0
+    assert tuple(conexao.execute("SELECT referencia, status FROM cobrancas").fetchone()) == ("leilao-1-abc", "pendente")
 
     def de(nome):
         return {(linha["chave"], linha["valor"]) for linha in conexao.execute(

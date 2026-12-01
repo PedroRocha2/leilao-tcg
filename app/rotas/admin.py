@@ -6,12 +6,19 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 
 from app import administracao
 from app.administracao import DadosInvalidos
-from app.apresentacao import FUSO_DA_LOJA
+from app.apresentacao import FUSO_DA_LOJA, pix_do_lojista
 from app.db import obter_conexao
-from app.dominio.dinheiro import formatar_numero
+from app.dominio.dinheiro import formatar_numero, formatar_reais
 from app.dominio.financeiro import OperacaoRecusada, StatusSaque, StatusTransacao
 from app.dominio.leiloes import CONDICOES
-from app.rotas.comum import admin_obrigatorio, agora, loja, registrar_operacao, repositorios
+from app.pagamento import confirmar_pix, creditar_pix_atrasado, recusar_pix
+from app.pix import TIPOS_DE_CHAVE
+from app.repositorios.cobrancas_pix import RECEBIDAS, StatusCobrancaPix
+from app.rotas.comum import (admin_obrigatorio, agora, avisar_leilao_aprovado, avisar_leilao_recusado,
+                             avisar_pagamento_confirmado, cobrancas_pix, loja, registrar_operacao, repositorios)
+
+# O código que o comprador gerou e não avisou some da lista depois desse tempo; a busca ainda o acha.
+DIAS_DOS_CODIGOS_SEM_AVISO = 30
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -26,6 +33,7 @@ def pendencias():
 
     return {"pendencias": {
         "leiloes": contar("SELECT COUNT(*) FROM leiloes WHERE status = 'pendente'"),
+        "pix": contar("SELECT COUNT(*) FROM cobrancas_pix WHERE status = 'informada'"),
         "entregas": contar("SELECT COUNT(*) FROM transacoes WHERE status = 'pago'"),
         "saques": contar("SELECT COUNT(*) FROM saques WHERE status = 'solicitado'"),
     }}
@@ -54,12 +62,14 @@ def leiloes():
 @admin_obrigatorio
 def aprovar(numero: int):
     _, repositorio = repositorios()
+    momento = agora()
     try:
-        leilao = administracao.aprovar_leilao(repositorio, numero, agora())
+        leilao = administracao.aprovar_leilao(repositorio, numero, momento)
     except OperacaoRecusada as erro:
         return _recusada(erro, url_for(".leiloes"))
     registrar_operacao("aprovação de leilão", detalhe=f"leilão {numero}: {leilao.carta.nome}, depósito registrado")
-    quando = "já está recebendo lances" if leilao.estaAberto(agora()) else "começa na data de início"
+    avisar_leilao_aprovado(leilao, momento)
+    quando = "já está recebendo lances" if leilao.estaAberto(momento) else "começa na data de início"
     flash(f"Leilão {numero} ({leilao.carta.nome}) aprovado: {quando}.", "sucesso")
     return redirect(url_for(".leiloes"), code=303)
 
@@ -73,6 +83,7 @@ def recusar(numero: int):
     except OperacaoRecusada as erro:
         return _recusada(erro, url_for(".leiloes"))
     registrar_operacao("recusa de leilão", detalhe=f"leilão {numero}: {leilao.motivoRecusa}")
+    avisar_leilao_recusado(leilao)
     flash(f"Leilão {numero} ({leilao.carta.nome}) recusado. O vendedor vê o motivo em Vender.", "sucesso")
     return redirect(url_for(".leiloes"), code=303)
 
@@ -106,6 +117,66 @@ def entrega(numero: int):
               "sucesso")
         return redirect(url_for(".leiloes"), code=303)
     return render_template("admin/entrega.html", aba="entregas", leilao=leilao)
+
+
+@bp.get("/pix")
+@admin_obrigatorio
+def pix():
+    """RF11: os Pix feitos para a chave da loja, que o lojista confere no extrato do banco."""
+    _, repositorio = repositorios()
+    cobrancas, momento = cobrancas_pix(), agora()
+    identificador = "".join(request.args.get("identificador", "").split()).upper()[:25]
+    achada = cobrancas.por_identificador(identificador) if identificador else None
+    grupos = {
+        "achadas": [achada] if achada else [],
+        # Sem limite: todo Pix avisado segura um arremate até a loja responder.
+        "a_conferir": sorted(cobrancas.com_status(StatusCobrancaPix.INFORMADA), key=lambda c: c.dataInformada),
+        "sem_aviso": cobrancas.com_status(
+            StatusCobrancaPix.PENDENTE, desde=momento - timedelta(days=DIAS_DOS_CODIGOS_SEM_AVISO), limite=200),
+        "respondidos": sorted(cobrancas.com_status(*RECEBIDAS, StatusCobrancaPix.RECUSADA, limite=100),
+                              key=lambda c: c.dataResposta, reverse=True),
+    }
+    leiloes = repositorio.por_ids(c.leilaoId for lista in grupos.values() for c in lista)
+    linhas = {nome: [pix_do_lojista(c, leiloes[c.leilaoId], momento) for c in lista]
+              for nome, lista in grupos.items()}
+    # Primeiro os que já passaram do prazo do arremate: são os que seguram a carta.
+    linhas["a_conferir"].sort(key=lambda linha: not linha["prazo_vencido"])
+    return render_template("admin/pix.html", aba="pix", identificador=identificador,
+                           recebe_pix=loja().configuracao().recebePix, dias=DIAS_DOS_CODIGOS_SEM_AVISO, **linhas)
+
+
+@bp.post("/pix/<int:cobranca_id>/<any(confirmar, recusar, atrasado):acao>")
+@admin_obrigatorio
+def responder_pix(cobranca_id: int, acao: str):
+    clientes, repositorio = repositorios()
+    cobrancas = cobrancas_pix()
+    try:
+        if acao == "confirmar":
+            cobranca, leilao = confirmar_pix(repositorio, clientes, cobrancas, cobranca_id, agora(),
+                                             no_prazo=request.form.get("no_prazo") == "sim")
+        elif acao == "atrasado":
+            cobranca, leilao = creditar_pix_atrasado(repositorio, clientes, cobrancas, cobranca_id, agora())
+        else:
+            cobranca, leilao = recusar_pix(repositorio, cobrancas, cobranca_id, agora())
+    except OperacaoRecusada as erro:
+        return _recusada(erro, url_for(".pix"))
+    comprador = leilao.transacao.comprador
+    detalhe = (f"leilão {leilao.id}: {leilao.carta.nome}, de {comprador.nome} (Pix para a chave da loja, "
+               f"identificador {cobranca.identificador})")
+    if cobranca.status == StatusCobrancaPix.PAGA:
+        registrar_operacao("pagamento de arremate", leilao.transacao.valor, detalhe)
+        avisar_pagamento_confirmado(leilao)
+        flash(f"Pix de {comprador.nome} confirmado: {leilao.carta.nome} está paga e ele já vê o código de "
+              "retirada.", "sucesso")
+    elif cobranca.status == StatusCobrancaPix.CREDITADA:
+        registrar_operacao("pagamento creditado na carteira", cobranca.valor, detalhe)
+        flash(f"Pix de {comprador.nome} registrado: o arremate de {leilao.carta.nome} não podia mais ser pago "
+              f"com ele, e {formatar_reais(cobranca.valor)} foram para a carteira do cliente.", "sucesso")
+    else:
+        registrar_operacao("Pix não recebido", cobranca.valor, detalhe)
+        flash(f"Resposta registrada: o Pix de {comprador.nome} não foi recebido. O arremate de "
+              f"{leilao.carta.nome} voltou a contar o prazo de pagamento.", "sucesso")
+    return redirect(url_for(".pix"), code=303)
 
 
 @bp.get("/saques")
@@ -268,7 +339,9 @@ def financeiro():
 def configuracoes():
     atual = loja().configuracao()
     padrao = {"taxa": formatar_numero(atual.taxaPercentual), "incremento": formatar_numero(atual.incrementoMinimo),
-              "prazo_pagamento": str(atual.prazoPagamentoHoras), "prazo_reoferta": str(atual.prazoReofertaHoras)}
+              "prazo_pagamento": str(atual.prazoPagamentoHoras), "prazo_reoferta": str(atual.prazoReofertaHoras),
+              "pix_tipo": atual.pixTipo, "pix_chave": atual.pixChave, "pix_recebedor": atual.pixRecebedor,
+              "pix_cidade": atual.pixCidade}
     dados = {campo: request.form.get(campo, valor) for campo, valor in padrao.items()}
     erros: dict[str, str] = {}
     if request.method == "POST":
@@ -281,12 +354,15 @@ def configuracoes():
                 "configuração da loja",
                 detalhe=f"taxa {formatar_numero(nova.taxaPercentual)}%, incremento "
                         f"{formatar_numero(nova.incrementoMinimo)}, pagamento em {nova.prazoPagamentoHoras} h, "
-                        f"reoferta em {nova.prazoReofertaHoras} h")
+                        f"reoferta em {nova.prazoReofertaHoras} h, "
+                        + (f"Pix para {TIPOS_DE_CHAVE[nova.pixTipo]} {nova.pixChave} ({nova.pixRecebedor}, "
+                           f"{nova.pixCidade})" if nova.recebePix else "sem chave Pix"))
             flash("Configurações salvas. A taxa e o incremento valem para os leilões criados a partir de agora.",
                   "sucesso")
             return redirect(url_for(".configuracoes"), code=303)
-    return render_template("admin/configuracoes.html", aba="configuracoes", dados=dados, erros=erros), (
-        422 if erros else 200)
+    return render_template("admin/configuracoes.html", aba="configuracoes", dados=dados, erros=erros,
+                           tipos_de_chave=TIPOS_DE_CHAVE,
+                           gateway_externo=current_app.config["GATEWAY"].externo), 422 if erros else 200
 
 
 @bp.get("/auditoria")
