@@ -1,7 +1,7 @@
 ---
 version: 4
 name: Leilao-TCG-azul-e-dourado
-description: Tema escuro do Leilão TCG sobre a harmonia complementar escolhida no Adobe Color — o azul profundo #000881, o marinho #111442 e o azul claro #8088FF de um lado, o dourado #D7B948 e o dourado escuro #826700 do outro. As demais cores são tons desses cinco; verde e vermelho ficam só para sucesso, erro e a ação que cancela ou apaga. Superfícies em degradê, com contorno fino e sombra. A tipografia (Inter) e a escala de espaçamento vêm da v1.
+description: Tema escuro do Leilão TCG sobre a harmonia complementar escolhida no Adobe Color — o azul profundo #000881, o marinho #111442 e o azul claro #8088FF de um lado, o dourado #D7B948 e o dourado escuro #826700 do outro. As demais cores são tons desses cinco; verde e vermelho ficam só para sucesso, erro e a ação que cancela ou apaga. Superfícies em degradê, com contorno fino e sombra. A tipografia é a Roboto; a escala de espaçamento vem da v1.
 
 colors:
   bg: "#090B26"
@@ -41,48 +41,48 @@ shadows:
 
 typography:
   display:
-    fontFamily: Inter, system-ui, -apple-system, Segoe UI, sans-serif
+    fontFamily: Roboto, system-ui, -apple-system, Segoe UI, sans-serif
     fontSize: clamp(36px, 1.6rem + 2.4vw, 56px)
     fontWeight: 700
     lineHeight: 1.02
     letterSpacing: -0.03em
   valor:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: clamp(32px, 1.25rem + 2.4vw, 48px)
     fontWeight: 700
     lineHeight: 1.05
     letterSpacing: -0.02em
     fontVariantNumeric: tabular-nums
   secao:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 28px
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: -0.02em
   subtitulo:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 20px
     fontWeight: 600
   corpo-lg:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 17px
     fontWeight: 400
     lineHeight: 1.65
   corpo:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 16px
     fontWeight: 400
     lineHeight: 1.5
   rotulo:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 15px
     fontWeight: 500
   apoio:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 14px
     fontWeight: 400
   botao:
-    fontFamily: Inter
+    fontFamily: Roboto
     fontSize: 16px
     fontWeight: 600
     lineHeight: 1.2
@@ -197,7 +197,7 @@ A carta continua sendo a protagonista, e as fotos seguem como as cores mais fort
 superfícies têm um degradê leve, um contorno fino e sombra; os cards sobem no hover; o botão primário tem
 brilho próprio; e o alto da página recebe uma luz azul de fundo.
 
-A tipografia (Inter, servida localmente), a escala de espaçamento e a estrutura das páginas continuam as
+A tipografia (Roboto, servida localmente, no lugar da Inter), a escala de espaçamento e a estrutura das páginas continuam as
 mesmas. A v3 (a mesma estrutura sobre o azul `#0038D7`, com violeta nos degradês) foi substituída pelos
 tokens abaixo.
 
@@ -286,7 +286,7 @@ página mudou em relação à v2.
 
 ## Tipografia
 
-Inter (variável, 400–900), uma família só. Cinco tamanhos fazem o trabalho visível:
+Roboto (variável, 400–900), uma família só. Cinco tamanhos fazem o trabalho visível:
 
 | Papel | Tamanho | Peso | Uso |
 |---|---|---|---|

@@ -582,7 +582,7 @@ das telas novas e a validação do RNF01 estão em [evidencias/auditoria-interfa
 As imagens das cartas são marcas e propriedade das respectivas editoras (The Pokémon Company, Wizards of
 the Coast, Konami e Bandai). Foram usadas aqui só como exemplo das fotos que um vendedor enviaria, em um projeto
 acadêmico sem fins comerciais. Fontes: [pokemontcg.io](https://pokemontcg.io), [TCGdex](https://tcgdex.dev),
-[Scryfall](https://scryfall.com), [YGOPRODeck](https://ygoprodeck.com) e [OPTCG API](https://optcgapi.com). A fonte Inter (SIL Open Font License) é servida localmente.
+[Scryfall](https://scryfall.com), [YGOPRODeck](https://ygoprodeck.com) e [OPTCG API](https://optcgapi.com). A fonte Roboto (SIL Open Font License) é servida localmente.
 
 As logos de Pokémon, Magic: The Gathering, Yu-Gi-Oh! e One Piece Card Game são marcas registradas das mesmas
 empresas. Aparecem na página inicial só para identificar cada jogo, neste projeto acadêmico sem fins
